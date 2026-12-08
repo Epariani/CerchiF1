@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cerchi in pista: i circuiti di F1 disegnati con le serie di Fourier</title>
+<meta name="description" content="Dall'unire i puntini all'unire i cerchi: 40 circuiti di Formula 1 disegnati da cerchi che girano (epicicli, serie di Fourier). Scegli quanti cerchi usare o disegna il tuo circuito.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316181C'/%3E%3Ccircle cx='13' cy='16' r='8' fill='none' stroke='%23ECEAE4' stroke-width='1.6'/%3E%3Ccircle cx='21' cy='16' r='4' fill='none' stroke='%23ECEAE4' stroke-width='1.4'/%3E%3Ccircle cx='24' cy='13' r='2.6' fill='%23EB6834'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="testata">
+  <div class="titolo">
+    <p class="sopratitolo">Calendario dell'Avvento 2026 · casella 8</p>
+    <h1>Cerchi in pista</h1>
+    <p class="sottotitolo">Dall'unire i puntini all'unire i cerchi: ogni circuito è una somma di
+      ruote che girano, ognuna attaccata al bordo della precedente.</p>
+  </div>
+</header>
+
+<main class="pagina">
+
+  <!-- ===================== la tela ===================== -->
+  <section class="palco" aria-label="Disegno">
+    <div class="schede" role="tablist" aria-label="Che cosa disegnare">
+      <button type="button" role="tab" id="scheda-circuiti" aria-selected="true" aria-controls="pannello-circuiti">I circuiti</button>
+      <button type="button" role="tab" id="scheda-disegno" aria-selected="false" aria-controls="pannello-disegno">Disegna il tuo</button>
+    </div>
+
+    <div class="tela-box" id="tela-box">
+      <canvas id="tela" aria-label="Il circuito e i cerchi che lo disegnano"></canvas>
+      <div class="cartiglio" id="cartiglio">
+        <span class="cartiglio-nome" id="cartiglio-nome"></span>
+        <span class="cartiglio-info" id="cartiglio-info"></span>
+      </div>
+      <div class="esito" id="esito" aria-live="polite"></div>
+      <div class="invito" id="invito" hidden>
+        <p id="invito-testo">Disegna un circuito con il dito o con il mouse.<br>Quando lo lasci, si chiude da solo.</p>
+      </div>
+      <div class="scala-colori" id="scala-colori" hidden>
+        <span class="sc-nome" id="sc-nome"></span>
+        <span class="sc-riga"><span id="sc-min"></span><i id="sc-barra"></i><span id="sc-max"></span></span>
+      </div>
+      <div class="scala" id="scala"><span class="scala-barra" id="scala-barra"></span><span id="scala-testo"></span></div>
+    </div>
+
+    <div class="regia">
+      <button type="button" id="play" class="tondo" aria-label="Pausa">❚❚</button>
+      <label class="velocita">
+        <span>Velocità</span>
+        <input id="velocita" type="range" min="0" max="100" value="45" aria-label="Velocità">
+      </label>
+      <div class="legenda" aria-hidden="true">
+        <span><i class="l-pista"></i>pista</span>
+        <span><i class="l-dentro"></i>cerchi, in pista</span>
+        <span><i class="l-fuori"></i>fuori pista</span>
+        <span class="l-p"><i class="l-puntini"></i>puntini</span>
+      </div>
+    </div>
+
+    <div class="telemetria" id="telemetria" hidden>
+      <div class="tele-testa">
+        <div class="segmentato" role="radiogroup" aria-label="Che cosa mostra il grafico">
+          <button type="button" role="radio" aria-checked="true" data-grandezza="velocita">velocità</button>
+          <button type="button" role="radio" aria-checked="false" data-grandezza="curvatura">curvatura</button>
+          <button type="button" role="radio" aria-checked="false" data-grandezza="accelerazione">accelerazione</button>
+        </div>
+        <div class="tele-letture" aria-live="off">
+          <span><b id="t-crono">–</b>cronometro</span>
+          <span><b id="t-v">–</b>velocità</span>
+          <span><b id="t-r">–</b>raggio di curva</span>
+          <span><b id="t-a">–</b>accelerazione</span>
+        </div>
+      </div>
+      <canvas id="tele" aria-label="Telemetria lungo il giro"></canvas>
+      <div class="legenda-grafico" id="tele-legenda" aria-hidden="true"></div>
+      <p class="nota">Il grafico segue la monoposto, o la penna se la monoposto è spenta. Le
+        onde sui rettilinei sono i cerchi che mancano: la curvatura moltiplica il cerchio
+        <i>k</i>-esimo per <i>k</i>², e anche un'ondulazione di pochi centimetri, a 350 km/h,
+        vale qualche <i>g</i> di accelerazione laterale. Prova a cambiare il numero di cerchi.</p>
+    </div>
+  </section>
+
+  <!-- ===================== i comandi ===================== -->
+  <aside class="laterale">
+
+    <div class="pannello" id="pannello-circuiti" role="tabpanel" aria-labelledby="scheda-circuiti">
+      <label class="etichetta" for="scelta">Circuito</label>
+      <select id="scelta"></select>
+      <div class="frecce">
+        <button type="button" id="prec" class="piccolo">← precedente</button>
+        <button type="button" id="succ" class="piccolo">successivo →</button>
+      </div>
+    </div>
+
+    <div class="pannello" id="pannello-disegno" role="tabpanel" aria-labelledby="scheda-disegno" hidden>
+      <span class="etichetta">Come disegni</span>
+      <div class="segmentato" role="radiogroup" aria-label="Come disegni">
+        <button type="button" role="radio" aria-checked="true" data-modo-disegno="mano">A mano libera</button>
+        <button type="button" role="radio" aria-checked="false" data-modo-disegno="puntini">Unisci i puntini</button>
+      </div>
+      <p class="nota" id="nota-disegno">Traccia la pista tenendo premuto; quando la lasci si chiude da sola.</p>
+      <div id="box-unione-mia" hidden>
+        <span class="etichetta">I tuoi puntini, uniti da</span>
+        <div class="segmentato" role="radiogroup" aria-label="Come si uniscono i tuoi puntini">
+          <button type="button" role="radio" aria-checked="true" data-unione-mia="segmenti">segmenti</button>
+          <button type="button" role="radio" aria-checked="false" data-unione-mia="cubica">spline cubica</button>
+          <button type="button" role="radio" aria-checked="false" data-unione-mia="catmull">Catmull-Rom</button>
+        </div>
+      </div>
+      <label class="etichetta" for="lunghezza">Lunghezza del tuo circuito</label>
+      <select id="lunghezza">
+        <option value="3300">3,3 km (come Monaco)</option>
+        <option value="5000" selected>5 km</option>
+        <option value="7000">7 km (come Spa)</option>
+      </select>
+      <div class="frecce">
+        <button type="button" id="annulla" class="piccolo" hidden>annulla l'ultimo</button>
+        <button type="button" id="chiudi" class="piccolo primario" hidden disabled>chiudi il circuito</button>
+        <button type="button" id="ridisegna" class="piccolo">ricomincia</button>
+      </div>
+    </div>
+
+    <div class="pannello">
+      <div class="testa-cerchi">
+        <label class="etichetta" for="cerchi">Cerchi</label>
+        <div class="contatore">
+          <button type="button" class="piccolo tondo" id="meno" aria-label="Un cerchio in meno">−</button>
+          <output id="n-cerchi" for="cerchi">16</output>
+          <button type="button" class="piccolo tondo" id="piu" aria-label="Un cerchio in più">+</button>
+        </div>
+      </div>
+      <input id="cerchi" type="range" min="0" max="1000" value="444" aria-label="Numero di cerchi">
+      <div class="gettoni" id="gettoni"></div>
+      <span class="etichetta">Quali cerchi</span>
+      <div class="segmentato" role="radiogroup" aria-label="Quali cerchi">
+        <button type="button" role="radio" aria-checked="true" data-ordine="grandi">i più grandi</button>
+        <button type="button" role="radio" aria-checked="false" data-ordine="bassi">frequenze in ordine</button>
+      </div>
+      <div class="spunte">
+        <label><input type="checkbox" id="mostra-cerchi" checked> mostra i cerchi</label>
+      </div>
+    </div>
+
+    <div class="pannello">
+      <span class="etichetta">Puntini</span>
+      <div class="spunte senza-spazio">
+        <label><input type="checkbox" id="mostra-puntini"> confronta con altrettanti puntini</label>
+      </div>
+      <div class="segmentato" role="radiogroup" aria-label="Quali puntini">
+        <button type="button" role="radio" aria-checked="true" data-tipo-puntini="smart">smart points</button>
+        <button type="button" role="radio" aria-checked="false" data-tipo-puntini="unif">equispaziati</button>
+      </div>
+      <span class="etichetta">Uniti da</span>
+      <div class="segmentato" role="radiogroup" aria-label="Come si uniscono i puntini">
+        <button type="button" role="radio" aria-checked="true" data-unione="segmenti">segmenti</button>
+        <button type="button" role="radio" aria-checked="false" data-unione="cubica">spline cubica</button>
+        <button type="button" role="radio" aria-checked="false" data-unione="catmull">Catmull-Rom</button>
+      </div>
+      <p class="nota" id="nota-unione">Come nel gioco: ogni puntino è unito al successivo da un segmento.</p>
+    </div>
+
+    <div class="pannello">
+      <span class="etichetta">Fisica del giro</span>
+      <p class="nota senza-sopra">Un punto materiale percorre la curva dei cerchi più in fretta che
+        può: in curva lo limita l'accelerazione laterale <i>v</i>²κ, sul dritto la spinta, prima
+        delle curve la frenata.</p>
+      <div class="spunte senza-spazio">
+        <label><input type="checkbox" id="mostra-macchina"> monoposto sul percorso</label>
+        <label><input type="checkbox" id="mostra-tele"> grafico lungo il giro (telemetria)</label>
+      </div>
+      <span class="etichetta">Colora la curva per</span>
+      <div class="segmentato quattro" role="radiogroup" aria-label="Colora la curva per">
+        <button type="button" role="radio" aria-checked="true" data-colore="pista">in pista</button>
+        <button type="button" role="radio" aria-checked="false" data-colore="velocita">velocità</button>
+        <button type="button" role="radio" aria-checked="false" data-colore="curvatura">curvatura</button>
+        <button type="button" role="radio" aria-checked="false" data-colore="accelerazione">accel.</button>
+      </div>
+      <div class="misure mini">
+        <div class="misura"><span class="valore" id="f-giro">–</span><span class="nome">tempo sul giro</span></div>
+        <div class="misura"><span class="valore" id="f-media">–</span><span class="nome">velocità media</span></div>
+        <div class="misura"><span class="valore" id="f-min">–</span><span class="nome">velocità minima</span></div>
+        <div class="misura"><span class="valore" id="f-rmin">–</span><span class="nome">curva più stretta (raggio)</span></div>
+      </div>
+      <details class="parametri">
+        <summary>Parametri della monoposto</summary>
+        <label><span>accelerazione laterale massima</span><input type="range" id="p-aLat" min="1" max="6" step="0.1" value="4"><output id="o-aLat">4,0 g</output></label>
+        <label><span>frenata massima</span><input type="range" id="p-aFreno" min="1" max="6" step="0.1" value="4.5"><output id="o-aFreno">4,5 g</output></label>
+        <label><span>spinta massima</span><input type="range" id="p-aSpinta" min="0.3" max="2.5" step="0.1" value="1.2"><output id="o-aSpinta">1,2 g</output></label>
+        <label><span>velocità massima</span><input type="range" id="p-vMax" min="150" max="380" step="5" value="350"><output id="o-vMax">350 km/h</output></label>
+        <button type="button" class="piccolo" id="p-reset">valori dell'articolo</button>
+      </details>
+    </div>
+
+    <div class="pannello misure" aria-live="polite">
+      <div class="misura grande">
+        <span class="valore" id="m-haus">–</span>
+        <span class="nome">distanza massima dalla pista</span>
+      </div>
+      <div class="misura">
+        <span class="valore" id="m-quad">–</span>
+        <span class="nome">errore quadratico</span>
+      </div>
+      <div class="misura">
+        <span class="valore" id="m-punt">–</span>
+        <span class="nome" id="m-punt-nome">con altrettanti smart points</span>
+      </div>
+      <div class="misura">
+        <span class="valore" id="m-npista">–</span>
+        <span class="nome">cerchi per restare in pista (6 m)</span>
+      </div>
+      <div class="misura">
+        <span class="valore" id="m-nforma">–</span>
+        <span class="nome">cerchi per la forma (1%)</span>
+      </div>
+      <div class="misura">
+        <span class="valore" id="m-psmart">–</span>
+        <span class="nome" id="m-psmart-nome">smart points per restare in pista</span>
+      </div>
+      <div class="misura">
+        <span class="valore" id="m-raggi">–</span>
+        <span class="nome">cerchio più grande e più piccolo</span>
+      </div>
+    </div>
+
+    <div class="pannello">
+      <span class="etichetta">Distanza dalla pista al crescere dei pezzi</span>
+      <canvas id="grafico" aria-label="Grafico dell'errore in funzione del numero di cerchi o di puntini"></canvas>
+      <div class="legenda-grafico" aria-hidden="true">
+        <span><i style="background:var(--blu)"></i>cerchi grandi</span>
+        <span><i class="tratteggio" style="border-color:var(--viola)"></i>frequenze in ordine</span>
+        <span><i style="background:var(--arancio)"></i><span id="leg-smart">smart points</span></span>
+        <span><i style="background:var(--verde)"></i><span id="leg-unif">puntini equispaziati</span></span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- ===================== classifica ===================== -->
+<section class="sezione" aria-labelledby="titolo-classifica">
+  <h2 id="titolo-classifica">La classifica dei 40 circuiti</h2>
+  <p class="tenue">Quanti cerchi servono per la <em>forma</em> (errore quadratico dell'1%) e
+    per restare <em>in pista</em> (mai a più di 6 m dalla linea centrale: le piste di F1
+    sono larghe almeno 12 m). θ è quanto gira la pista nei 20 m più tortuosi.
+    Tocca una colonna per ordinare, una riga per vedere il circuito.</p>
+  <div class="tabella-box">
+    <table id="classifica">
+      <thead>
+        <tr>
+          <th data-col="nome" scope="col">Circuito</th>
+          <th data-col="luogo" scope="col" class="nasc">Luogo</th>
+          <th data-col="L" scope="col" class="num">km</th>
+          <th data-col="theta" scope="col" class="num nasc">θ</th>
+          <th data-col="nForma" scope="col" class="num">forma</th>
+          <th data-col="nPista" scope="col" class="num" aria-sort="ascending">pista</th>
+          <th data-col="pSmart" scope="col" class="num">smart points</th>
+          <th data-col="pUnif" scope="col" class="num nasc">puntini equisp.</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ===================== come funziona ===================== -->
+<section class="sezione spiegazione" aria-labelledby="titolo-come">
+  <h2 id="titolo-come">Come funziona</h2>
+  <div class="colonne">
+    <div>
+      <h3>Una macchina, tanti cerchi</h3>
+      <p>Una macchina fa un giro a velocità costante. La sua posizione, letta come numero
+        complesso <i>z</i>(<i>t</i>) = <i>x</i> + <i>iy</i>, è una funzione periodica, quindi è una
+        serie di Fourier: <i>z</i>(<i>t</i>) = Σ <i>c<sub>k</sub></i> e<sup>2π<i>ikt</i></sup>.
+        Ogni termine è un cerchio di raggio |<i>c<sub>k</sub></i>| che fa <i>k</i> giri mentre la
+        macchina ne fa uno (all'indietro se <i>k</i> &lt; 0). Attaccandoli uno al bordo
+        dell'altro, come gli epicicli di Tolomeo, la punta dell'ultimo disegna la pista.</p>
+    </div>
+    <div>
+      <h3>Quali cerchi tenere</h3>
+      <p>Con <i>N</i> cerchi si tengono gli <i>N</i> più grandi: per l'identità di Parseval
+        l'errore quadratico è la somma dei |<i>c<sub>k</sub></i>|² buttati via. Il centro
+        <i>c</i><sub>0</sub> non conta. I coefficienti si calcolano con la FFT su 4096 punti
+        equidistanti lungo la pista.</p>
+    </div>
+    <div>
+      <h3>Perché le chicane costano</h3>
+      <p>Una curva secca è un salto nella velocità della macchina, e un salto fa calare i
+        cerchi solo come 1/<i>k</i>². Chi si ferma a <i>N</i> cerchi taglia la curva di circa
+        <i>L</i>θ/(π²<i>N</i>): servono tanti più cerchi quanto più la pista è lunga e la curva
+        peggiore è secca. Per questo Monza, che si riconosce con 23 cerchi, ne vuole 110
+        per non uscire di pista.</p>
+    </div>
+    <div>
+      <h3>Puntini contro cerchi</h3>
+      <p>I puntini <em>equispaziati</em> sono uno ogni <i>L</i>/<i>N</i> metri. Gli
+        <em>smart points</em> si scelgono uno alla volta tra i vertici del tracciato, dove il
+        disegno è più lontano dalla pista. Un puntino è locale e si mette in cima alla chicane;
+        un cerchio gira per tutto il giro, e quando ne mancano lascia ondulazioni dappertutto.</p>
+    </div>
+    <div>
+      <h3>La fisica del giro</h3>
+      <p>La curva dei cerchi si deriva quante volte si vuole: <i>z</i>′ e <i>z</i>″ si ottengono
+        moltiplicando ogni <i>c<sub>k</sub></i> per 2π<i>ik</i>. Ne viene la curvatura
+        κ = Im(<i>z̄</i>′<i>z</i>″)/|<i>z</i>′|³ in ogni punto, e quindi la velocità massima in curva
+        √(<i>a</i><sub>lat</sub>/|κ|). Una passata in avanti con la spinta massima e una
+        all'indietro con la frenata massima danno il giro ideale di un punto materiale: niente
+        aerodinamica, niente gomme, niente pilota. Il tempo dipende dai cerchi: con pochi le
+        curve sono troppo larghe, con tanti la curvatura sente gli spigoli dei dati.</p>
+    </div>
+    <div>
+      <h3>Segmenti o spline</h3>
+      <p>I puntini si possono unire con segmenti, come nel gioco, oppure con una curva
+        morbida. La <em>spline cubica</em> è fatta di cubiche raccordate con velocità e
+        curvatura continue (parametrizzata con la lunghezza delle corde); la
+        <em>Catmull-Rom</em> centripeta ha solo la velocità continua, ma non fa riccioli e
+        si allontana meno dai puntini. Con i puntini equispaziati la spline aiuta molto,
+        perché arrotonda le curve invece di tagliarle; con gli smart points peggiora, perché
+        sono proprio negli angoli e la spline li smussa (la cubica, oltre a smussarli, va
+        lunga dopo ogni curva secca). Attenzione: la pista di riferimento è la spezzata dei
+        dati, che ha già i suoi spigoli.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="piede">
+  <p>Casella 8 del calendario dell'Avvento 2026: <em>Dall'unire i puntini all'unire i
+    cerchi: F1</em>. Tracciati di T. Bacinger,
+    <a href="https://github.com/bacinger/f1-circuits">github.com/bacinger/f1-circuits</a>
+    (licenza MIT). Formula 1 è un marchio dei rispettivi proprietari; questo sito non ha
+    legami con loro.</p>
+</footer>
+
+<script src="js/circuiti.js"></script>
+<script src="js/fourier.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
